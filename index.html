@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ห้องแล็บเสมือน Agarose Gel Electrophoresis</title>
+<style>
+:root{color-scheme:light;--bg:#e9f0f1;--card:#fff;--ink:#132e35;--mut:#54707a;--line:#c5d5d8;--acc:#08758a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d1a1f;--card:#14262d;--ink:#e3f0f2;--mut:#93adb5;--line:#2b444d;--acc:#2fa7bd}}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--ink);font:15px/1.55 "Sarabun","Noto Sans Thai",Tahoma,sans-serif}
+h1{font-size:1.4rem;margin:0}h2{font-size:1.1rem;margin:0 0 8px}small{color:var(--mut);display:block}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+label{display:block;font-weight:600}input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input:not([type=range]),select,textarea{width:100%}input[type=range]{width:100%;padding:0;accent-color:var(--acc)}textarea{min-height:80px}
+button{cursor:pointer;background:var(--acc);border-color:var(--acc);color:#fff}button:disabled,input:disabled,select:disabled{opacity:.45}
+canvas{width:100%;background:#061016;border-radius:8px;display:block}
+.w{color:#d8552b;font-weight:600}.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}td,th{border:1px solid var(--line);padding:3px 6px;text-align:left}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+</style></head><body>
+<h1>ห้องแล็บเสมือน Agarose Gel Electrophoresis</h1>
+<small>ข้อมูลจำลอง (Simulated Data) เพื่อการเรียนรู้ ไม่ใช่ผลการทดลองจริงหรือค่ามาตรฐานสากล</small>
+
+<section><h2>แผงควบคุมตัวแปร</h2><div class="g">
+<div><label>ความเข้มข้นเจล <output id="oc"></output> %<input id="c" type="range" min=".5" max="2" step=".1" value="1"></label><small>ยิ่งเข้มข้น เส้นใยยิ่งแน่น รูพรุนยิ่งเล็ก</small></div>
+<div><label>แรงดันไฟฟ้า <output id="ov"></output> V<input id="v" type="range" min="50" max="200" step="10" value="100"></label><small>แรงดันสูง DNA เคลื่อนที่เร็วและเกิดความร้อนมาก ร้อนเกิน 50 °C นานพอ แถบจะเบลอและโค้ง</small></div>
+<div><label>DNA Loading Amount <output id="on"></output> ng<input id="n" type="range" min="10" max="200" step="10" value="50"></label><small>ปริมาณต่อแถบ มีผลต่อความสว่าง เกิน 150 ng แถบจะหนาและฟุ้ง</small></div>
+<div><label>ขั้วไฟฟ้า<button id="pol"></button></label><small>DNA มีประจุลบจากหมู่ phosphate จึงไปหาขั้วบวก</small></div>
+<div><label>เวลารัน (นาทีจำลอง)<input id="dur" type="number" min="5" max="120" value="40"></label><small>ย่อเวลา: 4 นาทีจำลอง ≈ 1 วินาที</small></div>
+</div>
+<div class="g" style="margin-top:8px">
+<label>Lane 2: Sample 1 (bp)<input id="l1" value="20, 30, 40, 50, 60, 90"></label>
+<label>Lane 3: Sample 2 (bp)<input id="l2" value="100, 300, 800"></label>
+<label>Lane 4: Sample 3 (bp)<input id="l3" value="200, 500, 1000"></label>
+<label>Lane 5: Sample 4 (bp)<input id="l4" value="150, 400, 600, 900"></label></div>
+<small>พิมพ์หลายขนาดคั่นด้วยจุลภาค (1–50,000 bp) Lane 1 เป็น DNA Ladder: 20, 50, 100, 200, 300, 500, 800, 1000 bp ปรับตัวแปรได้เมื่อไม่ได้รันอยู่ และการปรับจะเริ่มรอบใหม่</small>
+<div id="err" class="w"></div>
+<div class="bar"><button id="run">Run</button><button id="pause">Pause</button><button id="reset">Reset รอบนี้</button><button id="def">คืนค่าเริ่มต้น</button><button id="save">Save Baseline</button></div>
+<b id="status" aria-live="polite"></b><div id="warn" class="w"></div></section>
+
+<section><h2>เปรียบเทียบผลบนเจล</h2><div class="g">
+<div><h2>Baseline Run</h2><canvas id="gb" width="400" height="520"></canvas><div id="ib" class="sc"></div></div>
+<div><h2>Current Run</h2><canvas id="gc" width="400" height="520"></canvas><div id="ic" class="sc"></div></div></div></section>
+
+<section><h2>ภาพระดับจุลภาค: DNA ในโครงข่าย agarose</h2><div class="g">
+<div><b>เจลเจือจาง 0.5%</b><canvas id="m0" width="320" height="300"></canvas></div>
+<div><b id="mt"></b><canvas id="m1" width="320" height="300"></canvas></div>
+<div><b>เจลเข้มข้น 2.0%</b><canvas id="m2" width="320" height="300"></canvas></div></div>
+<small id="mk"></small></section>
+
+<section><h2>บันทึกผล CER</h2><button id="fill">Auto-fill Evidence</button><div id="ev" class="sc"><small>รันการทดลอง แล้วกดปุ่มเพื่อดึงข้อมูลของรอบนั้น</small></div>
+<label>Claim (ข้อกล่าวอ้าง)<textarea id="claim"></textarea></label>
+<label>Evidence (หลักฐาน)<textarea id="evid"></textarea></label>
+<label>Reasoning (เหตุผลเชื่อมโยงกับหลักการ)<textarea id="reason"></textarea></label>
+<div class="bar"><button id="copy">Copy</button><button id="csv">Download CSV</button><button id="png">Save as Image</button><span id="msg"></span></div></section>
+
+<script>
+const $=id=>document.getElementById(id), LAD=[1000,800,500,300,200,100,50,20], Y0=70, PX=50;
+/* แบบจำลอง: ความเร็ว (cm/นาที) ลดลงตาม log(bp) และลดแบบ exponential ตาม %เจล */
+const speed=(bp,c,v)=>0.22*Math.exp(-c*(0.15+0.28*Math.log10(bp)))/(1+0.12*Math.log10(bp))*v/100;
+const dist=(r,bp)=>speed(bp,r.c,r.v)*r.t;
+function step(r,dt){r.t+=dt;r.T+=(25+12*(r.v/100)**2-r.T)*(1-Math.exp(-dt/12));r.h+=Math.max(0,r.T-50)*dt}
+const smear=r=>Math.min(1,r.h/600);
+const out=(r,bp)=>dist(r,bp)>(r.pol>0?8.2:0.6);
+const look=r=>[smear(r)>.05?'ฟุ้งเบลอ/บิดเบี้ยวจากความร้อน':'คมชัด',r.n>150?'หนาจากการโหลดมาก':'',r.n<40?'จาง':r.n>100?'สว่างมาก':'สว่างปานกลาง'].filter(Boolean).join(', ');
+const polName=r=>r.pol>0?'Normal (- บน, + ล่าง)':'Reverse (+ บน, - ล่าง)';
+function parse(s){const a=s.split(',').map(x=>x.trim()).filter(Boolean).map(x=>Number(x.replace(/\s*bp$/i,'')));return a.length&&a.every(x=>x>=1&&x<=50000)?a:null}
+
+let pol=1,cur,base=null,state='ready',sel=null,evi=null,last=0;
+function fresh(){
+ const l=[1,2,3,4].map(i=>parse($('l'+i).value)), bad=l.map((a,i)=>a?0:i+2).filter(Boolean), d=+$('dur').value;
+ $('err').textContent=bad.length?`Lane ${bad}: ใส่ตัวเลขบวก 1–50,000 คั่นด้วยจุลภาค`:(d>=5&&d<=120?'':'เวลารันต้องอยู่ระหว่าง 5–120 นาที');
+ cur={lanes:[LAD,...l.map(a=>a||[])],c:+$('c').value,v:+$('v').value,n:+$('n').value,dur:d,pol,t:0,T:25,h:0};
+ state='ready';sel=null;ui();
+}
+function ui(){
+ for(const k of 'cvn')$('o'+k).textContent=k=='c'?(+$(k).value).toFixed(1):$(k).value;
+ $('pol').textContent=pol>0?'Normal: − บน / + ล่าง':'Reverse: + บน / − ล่าง';
+ const busy=state=='run'||state=='pause';
+ for(const id of ['c','v','n','pol','dur','l1','l2','l3','l4'])$(id).disabled=busy;
+ $('run').disabled=state=='run'||state=='done'||!!$('err').textContent;
+ $('run').textContent=state=='pause'?'Resume':'Run';$('pause').disabled=state!='run';
+ $('save').disabled=$('fill').disabled=cur.t==0;
+ $('mt').textContent=`เจลของคุณ ${cur.c.toFixed(1)}%`;
+ show();
+}
+function gel(cv,r,cap){
+ const g=cv.getContext('2d');g.filter='none';g.clearRect(0,0,400,520);
+ g.fillStyle='#061016';g.fillRect(0,0,400,520);
+ if(!r){g.fillStyle='#9bb';g.font='15px sans-serif';g.textAlign='center';g.fillText('รันแล้วกด Save Baseline',200,250);return}
+ g.fillStyle=`rgb(16,${36+r.c*12},${52+r.c*16})`;g.fillRect(52,40,340,440);
+ g.font='12px sans-serif';g.textAlign='right';g.fillStyle=g.strokeStyle='#cde';
+ for(let i=0;i<=8;i++){g.fillText(i+' cm',40,Y0+i*PX+4);g.fillRect(43,Y0+i*PX,8,1)}
+ g.textAlign='center';g.fillText(r.pol>0?'(−) ขั้วลบ':'(+) ขั้วบวก',220,13);g.fillText(r.pol>0?'(+) ขั้วบวก ↓':'(−) ขั้วลบ',220,512);
+ if(r.pol<0)g.fillText('↑',300,13);
+ const s=smear(r),over=Math.max(0,r.n-150)/50;
+ r.lanes.forEach((a,i)=>{const x=82+i*68;
+  g.filter='none';g.fillStyle='#cde';g.fillText(i?(i+1)+': S'+i:'1: Ladder',x,32);
+  g.fillStyle='#000';g.fillRect(x-26,Y0-9,52,8);
+  a.forEach((bp,j)=>{if(out(r,bp))return;const y=Y0+r.pol*dist(r,bp)*PX,h=4+over*5;
+   g.filter=`blur(${s*4+over*1.5}px)`;g.shadowColor='#5f8';g.shadowBlur=4+r.n/15;
+   g.strokeStyle=`rgba(110,255,150,${0.18+0.82*r.n/200})`;g.lineWidth=h;
+   g.beginPath();g.moveTo(x-24,y);g.quadraticCurveTo(x,y+r.pol*s*16,x+24,y);g.stroke();
+   if(s>.05){g.globalAlpha=s*.3;g.fillStyle='#6f9';g.fillRect(x-18,Math.min(y,y-r.pol*s*45),36,s*45);g.globalAlpha=1}
+   g.shadowBlur=0;g.filter='none';
+   if(cap&&sel&&sel[0]==i&&sel[1]==j){g.strokeStyle='#ffd24a';g.lineWidth=2;g.strokeRect(x-28,y-9,56,18)}
+  });
+ });
+}
+const rows=r=>r.lanes.flatMap((a,i)=>a.map(bp=>[i+1,bp,out(r,bp)?'ออกจากเจล':dist(r,bp).toFixed(2),look(r)]));
+const table=(h,b)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${b.map(a=>`<tr>${a.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table>`;
+const meta=r=>[['Gel Concentration (%)',r.c.toFixed(1)],['Voltage (V)',r.v],['DNA Loading Amount (ng)',r.n],['Electrode Polarity',polName(r)],['Running Time (นาที)',r.t.toFixed(1)],['Temperature (°C, จำลอง)',r.T.toFixed(1)]];
+function info(r){return r?table(['ตัวแปร','ค่า'],meta(r))+`<details><summary>ระยะทางทุกแถบ</summary>${table(['Lane','bp','cm','ลักษณะ'],rows(r))}</details>`:''}
+function show(){
+ gel($('gc'),cur,true);gel($('gb'),base);
+ let pick='<small>แตะแถบ DNA เพื่อดูขนาดและระยะทาง</small>';
+ if(sel){const bp=cur.lanes[sel[0]][sel[1]];pick=`<b>Lane ${sel[0]+1}: ${bp} bp เคลื่อนที่ ${dist(cur,bp).toFixed(2)} cm</b>`}
+ $('ic').innerHTML=pick+info(cur);$('ib').innerHTML=info(base);
+ $('status').textContent=`สถานะ: ${{ready:'พร้อมรัน',run:'กำลังรัน',pause:'หยุดชั่วคราว',done:'เสร็จสิ้น'}[state]} | เวลา ${cur.t.toFixed(1)}/${cur.dur} นาที | อุณหภูมิ ${cur.T.toFixed(1)} °C`;
+ const gone=cur.lanes.flat().some(b=>out(cur,b));
+ $('warn').textContent=[gone?'⚠ DNA บางส่วนเคลื่อนที่ออกจากเจลแล้ว จึงนำผลมาเปรียบเทียบตามปกติไม่ได้':'',cur.T>50?'⚠ ความร้อนสูง (Joule heating) แถบอาจเบลอหรือบิดเบี้ยว':''].join(' ');
+}
+/* จุลภาค */
+function rnd(n){const x=Math.sin(n*91.7)*4375.5;return x-Math.floor(x)}
+const pos=[0,1,2].map(()=>Array.from({length:15},(_,i)=>rnd(i+3)*300));
+function micro(k,c,dt){
+ const g=$('m'+k).getContext('2d'),all=cur.lanes.slice(1).flat().sort((a,b)=>a-b),a=all.length?all:LAD.slice().reverse();
+ const s=[a[0],a[a.length>>1],a[a.length-1]],col=['#6effa0','#ffd24a','#ff7d9c'],hot=cur.T>50;
+ g.filter='none';g.fillStyle='#061016';g.fillRect(0,0,320,300);g.lineWidth=1.5;g.strokeStyle='#4b7f94';
+ for(let i=0;i<c*90;i++){const x=rnd(i)*320,y=rnd(i+500)*300,q=rnd(i+900)*6.3;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+20,y+8,x+Math.cos(q)*55,y+Math.sin(q)*55);g.stroke()}
+ g.filter=hot?'blur(1.5px)':'none';
+ const copies=1+Math.floor(cur.n/50);
+ s.forEach((bp,j)=>{for(let m=0;m<copies;m++){const i=j*5+m;
+  pos[k][i]=(pos[k][i]+cur.pol*speed(bp,c,cur.v)*dt*220+300)%300;
+  const x=25+j*105+(m%3)*24,y=pos[k][i],len=10+Math.log10(bp)*13;
+  g.strokeStyle=col[j];g.lineWidth=3;g.globalAlpha=.4+.6*cur.n/200;g.beginPath();
+  for(let q=0;q<=len;q+=3)g.lineTo(x+Math.sin(q/4+y/9)*5,y-cur.pol*q);g.stroke();g.globalAlpha=1}});
+ g.filter='none';g.fillStyle='#fff';g.font='13px sans-serif';
+ g.fillText(`${cur.pol>0?'↓':'↑'} ไปขั้วบวก  ${cur.T.toFixed(0)} °C`,8,16);
+ $('mk').textContent=`เขียว = เล็ก ${s[0]} bp, เหลือง = กลาง ${s[1]} bp, ชมพู = ใหญ่ ${s[2]} bp (ภาพเชิงแนวคิด ไม่ตามสัดส่วนจริง)`;
+}
+function loop(now){
+ const sec=Math.min(.05,(now-last)/1000||0);last=now;
+ if(state=='run'){step(cur,Math.min(sec*4,cur.dur-cur.t));if(cur.t>=cur.dur-1e-6){cur.t=cur.dur;state='done';ui()}else show()}
+ const dt=state=='pause'?0:sec*4;
+ micro(0,.5,dt);micro(1,cur.c,dt);micro(2,2,dt);
+ requestAnimationFrame(loop);
+}
+for(const id of ['c','v','n','dur','l1','l2','l3','l4'])$(id).oninput=fresh;
+$('pol').onclick=()=>{pol=-pol;fresh()};
+$('run').onclick=()=>{state='run';ui()};$('pause').onclick=()=>{state='pause';ui()};$('reset').onclick=fresh;
+$('def').onclick=()=>{Object.entries({c:1,v:100,n:50,dur:40,l1:'20, 30, 40, 50, 60, 90',l2:'100, 300, 800',l3:'200, 500, 1000',l4:'150, 400, 600, 900'}).forEach(([k,v])=>$(k).value=v);pol=1;fresh()};
+$('save').onclick=()=>{base=structuredClone(cur);show()};
+$('gc').onclick=e=>{const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)*400/b.width,y=(e.clientY-b.top)*520/b.height;
+ let best=14;sel=null;cur.lanes.forEach((a,i)=>a.forEach((bp,j)=>{const d=Math.abs(y-Y0-cur.pol*dist(cur,bp)*PX);if(!out(cur,bp)&&Math.abs(x-82-i*68)<30&&d<best){best=d;sel=[i,j]}}));show()};
+/* CER */
+$('fill').onclick=()=>{evi=structuredClone(cur);$('ev').innerHTML=table(['ตัวแปร','ค่า'],meta(evi))+table(['Lane','Fragment (bp)','Migration (cm)','ลักษณะแถบ'],rows(evi))};
+const text=()=>['Simulated Data',...meta(evi).map(a=>a.join(': ')),'Lane | bp | cm | ลักษณะ',...rows(evi).map(a=>a.join(' | ')),...['claim','evid','reason'].map((k,i)=>['Claim','Evidence','Reasoning'][i]+': '+$(k).value)];
+const need=f=>()=>{if(!evi){$('msg').textContent='กด Auto-fill Evidence ก่อน';return}$('msg').textContent='';f()};
+function down(href,name){const a=document.createElement('a');a.href=href;a.download=name;a.click()}
+$('copy').onclick=need(()=>{const t=text().join('\n'),old=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();$('msg').textContent=document.execCommand('copy')?'คัดลอกแล้ว':'คัดลอกไม่สำเร็จ';a.remove()};
+ navigator.clipboard?navigator.clipboard.writeText(t).then(()=>$('msg').textContent='คัดลอกแล้ว',old):old()});
+const q=x=>`"${String(x).replace(/"/g,'""')}"`;
+$('csv').onclick=need(()=>{const d=[['Simulated Data'],...meta(evi),['Lane','bp','cm','ลักษณะ'],...rows(evi),...['claim','evid','reason'].map(k=>[k,$(k).value])];
+ down('data:text/csv;charset=utf-8,'+encodeURIComponent('\ufeff'+d.map(a=>a.map(q).join(',')).join('\n')),'gel-cer.csv')});
+$('png').onclick=need(()=>{const lines=[];for(const p of text().join('\n').split('\n')){let l='';for(const ch of p){if(l.length>=75&&!/[\u0E31\u0E34-\u0E4E]/.test(ch)){lines.push(l);l=''}l+=ch}lines.push(l)}
+ const g0=document.createElement('canvas');g0.width=400;g0.height=520;gel(g0,evi);
+ const cv=document.createElement('canvas');cv.width=1000;cv.height=Math.max(560,lines.length*22+40);const g=cv.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,1000,cv.height);g.drawImage(g0,10,20);g.fillStyle='#000';g.font='15px Tahoma,sans-serif';lines.forEach((l,i)=>g.fillText(l,430,32+i*22));
+ down(cv.toDataURL(),'gel-cer.png')});
+fresh();requestAnimationFrame(loop);
+</script></body></html>
